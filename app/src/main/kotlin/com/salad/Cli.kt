@@ -33,5 +33,22 @@ class Kdu : CliktCommand() {
     }
     val dir = KduDirectory.sumContents(File(path.toString()), minSize);
 
+    if (json) { printFormattedJson(dir); kotlin.system.exitProcess(0); }
+
+    printDirContents(dir, top);
   }
+}
+
+private fun printDirContents(dir: KduDirectory, filesPerLevel: Int) {
+  var topFiles = dir.getTop(filesPerLevel);
+  for (e in topFiles) {
+    println("${e.size.toHumanReadableString()}  ${e.path}")
+    if (e is KduDirectory) {
+      printDirContents(e, filesPerLevel)
+    }
+  }
+}
+
+private fun printFormattedJson(root: KduDirectory) {
+  TODO()
 }

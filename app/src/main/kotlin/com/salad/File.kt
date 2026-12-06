@@ -100,25 +100,26 @@ val String.fileSize: FileSize
     return FileSize(value, unit)
   }
 
-data class KduFile(val path: Path, val size: FileSize);
+sealed interface KduEntry {
+  val path: Path
+  val size: FileSize
+}
+
+data class KduFile(override val path: Path, override val size: FileSize) : KduEntry
+
 data class KduDirectory(
-  val path: Path,
-  val size: FileSize,
+  override val path: Path,
+  override val size: FileSize,
   val childDirectories: HashMap<Path, KduDirectory> = HashMap(),
   val childFiles: MutableList<KduFile> = mutableListOf()
-) {
-  fun getTop(count: Int): Array<KduFile> {
-    var count = count;
-    var files = childFiles + childDirectories.values.map {
-      KduFile(it.path, it.size)
-    }.toMutableList();
+) : KduEntry {
 
-    if (count >= files.size) count = childFiles.size - 1
-
-    return files 
+  fun getTop(count: Int): List<KduEntry> {
+    val entries: List<KduEntry> = childFiles + childDirectories.values
+    var count = if (count < entries.size) count else entries.size.coerceIn(0, entries.size);
+    return entries
       .sortedByDescending { it.size }
       .take(count)
-      .toTypedArray();
   }
 
   // TODO: rework this to multi-threaded model
