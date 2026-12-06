@@ -1,5 +1,12 @@
 package com.salad
 
+import java.io.File
+import java.io.IOException
+import java.nio.file.Path
+import kotlin.io.path.Path
+import kotlin.io.path.fileSize
+import kotlin.io.path.isDirectory
+
 enum class SizeUnit(val bytes: Long) {
   B(1),
   KB(1_000L),
@@ -8,7 +15,7 @@ enum class SizeUnit(val bytes: Long) {
   TB(1_000_000_000_000L)
 }
 
-data class FileSize(val amount: Double, val unit: SizeUnit) {
+data class FileSize(val amount: Double, val unit: SizeUnit) : Comparable<FileSize> {
 
   // Convert to specified unit
   fun to(target: SizeUnit): FileSize =
@@ -34,19 +41,80 @@ data class FileSize(val amount: Double, val unit: SizeUnit) {
       SizeUnit.TB -> this.to(SizeUnit.GB)
     }
 
-  fun toHumanReadable(): String {
+  fun toHumanReadableString(): String {
+    return toHumanReadable().toString()
+  }
+
+  fun toHumanReadable(): FileSize {
     var file = this
 
     while (file.amount >= 1000 && file.unit != SizeUnit.TB) file = file.toGreater()
     while (file.amount <= 0.1 && file.unit != SizeUnit.B) file = file.toLesser()
 
-    return file.toString()
+    return file
   }
 
-  override fun toString() = "$amount ${unit.name}"
+  // Size expressed in plain bytes, used as the common ground for operators
+  private val totalBytes: Double get() = amount * unit.bytes
+
+  // Result keeps the unit of the left operand
+  operator fun plus(other: FileSize): FileSize =
+    FileSize(amount + other.to(unit).amount, unit)
+
+  operator fun minus(other: FileSize): FileSize =
+    FileSize(amount - other.to(unit).amount, unit)
+
+  operator fun times(factor: Number): FileSize =
+    FileSize(amount * factor.toDouble(), unit)
+
+  operator fun div(divisor: Number): FileSize =
+    FileSize(amount / divisor.toDouble(), unit)
+
+  // Size / size gives a unitless ratio, e.g. 1.gb / 250.mb == 4.0
+  operator fun div(other: FileSize): Double =
+    totalBytes / other.totalBytes
+
+  // Enables <, >, <=, >= across units, e.g. 1.mb > 999.kb
+  override fun compareTo(other: FileSize): Int =
+    totalBytes.compareTo(other.totalBytes)
+
+  override fun toString() = String.format("%.2f %s", amount, unit.name)
 }
 
+val Number.b get() = FileSize(toDouble(), SizeUnit.B)
 val Number.kb get() = FileSize(toDouble(), SizeUnit.KB)
 val Number.mb get() = FileSize(toDouble(), SizeUnit.MB)
 val Number.gb get() = FileSize(toDouble(), SizeUnit.GB)
 val Number.tb get() = FileSize(toDouble(), SizeUnit.TB)
+
+data class KduFile(val size: FileSize);
+data class KduDirectory(
+  val size: FileSize,
+  val childDirectories: HashMap<Path, KduDirectory> = HashMap(),
+  val childFiles: HashMap<Path, KduFile> = HashMap()
+);
+
+// TODO: rework this to multi-threaded model
+fun sumContents(directory: File): KduDirectory {
+  var dirChildren = HashMap<Path, KduDirectory>();
+  var fileChildren = HashMap<Path, KduFile>();
+  var totalSize = 0.b;
+  if (!directory.isDirectory()) return KduDirectory(totalSize);
+
+  val listFiles = directory.listFiles() ?: throw IOException("Could not list contents of ${directory.path}");
+
+  for (file in listFiles) {
+    if (file.isDirectory) {
+      // TODO: optimize this branch after multi-threading is implemented
+      val dir = sumContents(File(file.path));
+      dirChildren[Path(file.path)] = dir;
+      totalSize += dir.size
+    } else {
+      val size = FileSize(Path(file.path).fileSize().toDouble(), SizeUnit.B).toHumanReadable();
+      fileChildren[Path(file.path)] = KduFile(size);
+      totalSize += size;
+    }
+  }
+
+  return KduDirectory(totalSize, dirChildren, fileChildren)
+}

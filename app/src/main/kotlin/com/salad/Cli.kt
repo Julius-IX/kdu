@@ -1,14 +1,15 @@
 package com.salad
 
-// Kotlin/Java
-import java.nio.file.Path
-import java.nio.file.Paths
-import kotlin.io.path.PathWalkOption
-
 // External Deps 
 import com.github.ajalt.clikt.core.CliktCommand
+import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.types.*
+import java.io.File
+
+// Kotlin/Java
+import java.nio.file.*
+import kotlin.io.path.*
 
 // | Option            | Default | Meaning                                                                                      |
 // |-------------------|---------|----------------------------------------------------------------------------------------------|
@@ -18,14 +19,20 @@ import com.github.ajalt.clikt.parameters.types.*
 // | `--min-size SIZE` | none    | Hide entries smaller than SIZE (e.g. `10M`)                                                  |
 // | `--json`          | off     | Print JSON to stdout instead of the table                                                    |
 
-class KduCli : CliktCommand() {
-  val path: Path by option(help = "Path to stat").path().default(Paths.get("").toAbsolutePath());
+class Kdu : CliktCommand() {
+  val path: Path by argument(help = "Path to stat").path(mustExist = true).default(Paths.get("").toAbsolutePath());
   val top: Int by option("-n", "--top", help = "Max entries shown per directory level").int().default(0);
   val depth: Int by option("-d", "--depth", help = "Directory level depth to show").int().default(0);
   val minSize: Int by option("-m", "--min-size", help = "Minimum file size to be shown in MB").int().default(0)
   val json: Boolean by option("-j", "--json", help = "Print json instead of table").boolean().default(false)
 
   override fun run() {
+    if (path.isRegularFile()) {
+      println(FileSize(path.fileSize().toDouble(), SizeUnit.B).toHumanReadableString() + " $path")
+      kotlin.system.exitProcess(0)
+    }
 
+    println(com.salad.sumContents(File(path.toString())).size.toHumanReadableString())
+    // TODO("found directory: $path")
   }
 }
