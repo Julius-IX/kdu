@@ -20,32 +20,35 @@ import java.io.File
 //[ ]| `--json`          | off     | Print JSON to stdout instead of the table                                                    |
 
 class Kdu : CliktCommand() {
-  val path: Path by argument(help = "Path to stat").path(mustExist = true).default(Paths.get("").toAbsolutePath());
-  val top: Int by option("-n", "--top", help = "Max entries shown per directory level").int().default(0);
-  val depth: Int by option("-d", "--depth", help = "Directory level depth to show").int().default(0);
-  val minSize: FileSize by option("-m", "--min-size", help = "Minimum file size to be shown in MB").convert("SIZE") {it.fileSize} .default(0.b)
+  val path: Path by argument(help = "Path to stat").path(mustExist = true).default(Paths.get("").toAbsolutePath())
+  val top: Int by option("-n", "--top", help = "Max entries shown per directory level").int().default(10)
+  val depth: Int by option("-d", "--depth", help = "Levels to show (0 = total only, 1 = immediate children)").int() .default(0)
+  val minSize: FileSize by option("-m", "--min-size", help = "Minimum size shown, e.g. 10M (bare numbers = MB)").convert("SIZE") { it.fileSize }.default(0.b)
   val json: Boolean by option("-j", "--json", help = "Print json instead of table").flag()
 
   override fun run() {
     if (path.isRegularFile()) {
       println(FileSize(path.fileSize().toDouble(), SizeUnit.B).toHumanReadableString() + " $path")
-      kotlin.system.exitProcess(0)
+      return
     }
-    val dir = KduDirectory.sumContents(File(path.toString()), minSize);
 
-    if (json) { printFormattedJson(dir); kotlin.system.exitProcess(0); }
+    val dir = KduDirectory.sumContents(File(path.toString()), minSize)
 
-    printDirContents(dir, top);
+    if (json) {
+      printFormattedJson(dir); return
+    }
+
+    println("${dir.size.toHumanReadableString()}  ${dir.path}")   // always print the total
+    printDirContents(dir, top, depth)
   }
 }
 
-private fun printDirContents(dir: KduDirectory, filesPerLevel: Int) {
-  var topFiles = dir.getTop(filesPerLevel);
-  for (e in topFiles) {
-    println("${e.size.toHumanReadableString()}  ${e.path}")
-    if (e is KduDirectory) {
-      printDirContents(e, filesPerLevel)
-    }
+private fun printDirContents(dir: KduDirectory, filesPerLevel: Int, maxDepth: Int, level: Int = 1) {
+  if (level > maxDepth) return
+  val indent = "  ".repeat(level - 1)
+  for (e in dir.getTop(filesPerLevel)) {
+    println("$indent${e.size.toHumanReadableString()}  ${e.path}")
+    if (e is KduDirectory) printDirContents(e, filesPerLevel, maxDepth, level + 1)
   }
 }
 
