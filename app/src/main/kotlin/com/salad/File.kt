@@ -86,6 +86,19 @@ val Number.kb get() = FileSize(toDouble(), SizeUnit.KB)
 val Number.mb get() = FileSize(toDouble(), SizeUnit.MB)
 val Number.gb get() = FileSize(toDouble(), SizeUnit.GB)
 val Number.tb get() = FileSize(toDouble(), SizeUnit.TB)
+val String.fileSize: FileSize
+  get() {
+    val s = trim()
+    val number = s.takeWhile { it.isDigit() || it == '.' }
+    val unitText = s.drop(number.length).trim()
+
+    val value = number.toDoubleOrNull()
+      ?: throw IllegalArgumentException("Invalid file size: '$this'")
+    val unit = SizeUnit.entries.firstOrNull { it.name.equals(unitText, ignoreCase = true) }
+      ?: throw IllegalArgumentException("Unknown unit: '$unitText'")
+
+    return FileSize(value, unit)
+  }
 
 data class KduFile(val path: Path, val size: FileSize);
 data class KduDirectory(
