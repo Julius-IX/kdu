@@ -90,12 +90,17 @@ val String.fileSize: FileSize
   get() {
     val s = trim()
     val number = s.takeWhile { it.isDigit() || it == '.' }
-    val unitText = s.drop(number.length).trim()
+    // No unit given (e.g. "5") defaults to MB, matching the --min-size help text
+    val unitText = s.drop(number.length).trim().ifEmpty { "MB" }
 
     val value = number.toDoubleOrNull()
       ?: throw IllegalArgumentException("Invalid file size: '$this'")
-    val unit = SizeUnit.entries.firstOrNull { it.name.equals(unitText, ignoreCase = true) }
-      ?: throw IllegalArgumentException("Unknown unit: '$unitText'")
+
+    // Accepts "MB", "mb", and the short form "M" (also K, G, T). "B" matches directly.
+    val unit = SizeUnit.entries.firstOrNull {
+      it.name.equals(unitText, ignoreCase = true) ||
+        it.name.equals(unitText + "B", ignoreCase = true)
+    } ?: throw IllegalArgumentException("Unknown unit: '$unitText'")
 
     return FileSize(value, unit)
   }
@@ -114,13 +119,10 @@ data class KduDirectory(
   val childFiles: MutableList<KduFile> = mutableListOf()
 ) : KduEntry {
 
-  fun getTop(count: Int): List<KduEntry> {
-    val entries: List<KduEntry> = childFiles + childDirectories.values
-    var count = if (count < entries.size) count else entries.size.coerceIn(0, entries.size);
-    return entries
+  fun getTop(count: Int): List<KduEntry> =
+    (childFiles + childDirectories.values)
       .sortedByDescending { it.size }
       .take(count)
-  }
 
   // TODO: rework this to multi-threaded model
   companion object {
