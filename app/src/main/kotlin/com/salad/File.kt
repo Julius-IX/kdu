@@ -95,7 +95,7 @@ data class KduDirectory(
 ) {
   fun getTop(count: Int): Array<KduFile> {
     var count = count;
-    if (count >= childFiles.size) count = childFiles.size -1
+    if (count >= childFiles.size) count = childFiles.size - 1
 
     return childFiles
       .sortedByDescending { it.size }
