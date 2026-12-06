@@ -5,19 +5,19 @@ import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.arguments.*
 import com.github.ajalt.clikt.parameters.options.*
 import com.github.ajalt.clikt.parameters.types.*
-import java.io.File
 
 // Kotlin/Java
 import java.nio.file.*
 import kotlin.io.path.*
+import java.io.File
 
-// | Option            | Default | Meaning                                                                                      |
-// |-------------------|---------|----------------------------------------------------------------------------------------------|
-// | `PATH`            | `.`     | Directory (or file) to analyze                                                               |
-// | `--top N`         | `10`    | Max entries shown per directory level                                                        |
-// | `--depth N`       | `1`     | Levels to show. 1 = immediate children only; 2 = also each dir's children, indented 2 spaces |
-// | `--min-size SIZE` | none    | Hide entries smaller than SIZE (e.g. `10M`)                                                  |
-// | `--json`          | off     | Print JSON to stdout instead of the table                                                    |
+//   | Option            | Default | Meaning                                                                                      |
+//   |-------------------|---------|----------------------------------------------------------------------------------------------|
+//[X]| `PATH`            | `.`     | Directory (or file) to analyze                                                               |
+//[X]| `--top N`         | `10`    | Max entries shown per directory level                                                        |
+//[ ]| `--depth N`       | `1`     | Levels to show. 1 = immediate children only; 2 = also each dir's children, indented 2 spaces |
+//[X]| `--min-size SIZE` | none    | Hide entries smaller than SIZE (e.g. `10M`)                                                  |
+//[ ]| `--json`          | off     | Print JSON to stdout instead of the table                                                    |
 
 class Kdu : CliktCommand() {
   val path: Path by argument(help = "Path to stat").path(mustExist = true).default(Paths.get("").toAbsolutePath());
@@ -31,14 +31,7 @@ class Kdu : CliktCommand() {
       println(FileSize(path.fileSize().toDouble(), SizeUnit.B).toHumanReadableString() + " $path")
       kotlin.system.exitProcess(0)
     }
+    val dir = KduDirectory.sumContents(File(path.toString()), minSize);
 
-    val dir = com.salad.KduDirectory.sumContents(File(path.toString()), minSize) 
-    println("Size: ${dir.size.toHumanReadableString()}")
-    println("Top 10:")
-    val top10 = dir.getTop(10);
-    for ((path, size) in top10) {
-      println("Size: $size  Path: $path")
-    }
-    // TODO("found directory: $path")
   }
 }

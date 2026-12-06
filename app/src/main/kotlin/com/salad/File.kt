@@ -102,15 +102,20 @@ val String.fileSize: FileSize
 
 data class KduFile(val path: Path, val size: FileSize);
 data class KduDirectory(
+  val path: Path,
   val size: FileSize,
   val childDirectories: HashMap<Path, KduDirectory> = HashMap(),
   val childFiles: MutableList<KduFile> = mutableListOf()
 ) {
   fun getTop(count: Int): Array<KduFile> {
     var count = count;
-    if (count >= childFiles.size) count = childFiles.size - 1
+    var files = childFiles + childDirectories.values.map {
+      KduFile(it.path, it.size)
+    }.toMutableList();
 
-    return childFiles
+    if (count >= files.size) count = childFiles.size - 1
+
+    return files 
       .sortedByDescending { it.size }
       .take(count)
       .toTypedArray();
@@ -119,7 +124,7 @@ data class KduDirectory(
   // TODO: rework this to multi-threaded model
   companion object {
     fun sumContents(directory: File, minIncludeSize: FileSize): KduDirectory {
-      if (!directory.isDirectory) return KduDirectory(0.b)
+      if (!directory.isDirectory) return KduDirectory(Path(directory.path), 0.b)
 
       val entries = directory.listFiles()
         ?: throw IOException("Could not list contents of ${directory.path}")
@@ -143,7 +148,7 @@ data class KduDirectory(
         }
       }
 
-      return KduDirectory(totalSize, dirChildren, fileChildren)
+      return KduDirectory(Path(directory.path), totalSize, dirChildren, fileChildren)
     }
   }
 }
