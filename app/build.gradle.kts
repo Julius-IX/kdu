@@ -20,8 +20,8 @@ dependencies {
   implementation(libs.guava)
 
   // CLI parsing
-  implementation(libs.clikit)
-  implementation(libs.clikit.markdown)
+  implementation(libs.clikt)
+  implementation(libs.clikt.markdown)
 }
 
 // Apply a specific Java toolchain to ease working on different environments.
