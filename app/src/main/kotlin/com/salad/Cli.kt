@@ -15,7 +15,7 @@ import java.io.File
 //   |-------------------|---------|----------------------------------------------------------------------------------------------|
 //[X]| `PATH`            | `.`     | Directory (or file) to analyze                                                               |
 //[X]| `--top N`         | `10`    | Max entries shown per directory level                                                        |
-//[ ]| `--depth N`       | `1`     | Levels to show. 1 = immediate children only; 2 = also each dir's children, indented 2 spaces |
+//[X]| `--depth N`       | `1`     | Levels to show. 1 = immediate children only; 2 = also each dir's children, indented 2 spaces |
 //[X]| `--min-size SIZE` | none    | Hide entries smaller than SIZE (e.g. `10M`)                                                  |
 //[ ]| `--json`          | off     | Print JSON to stdout instead of the table                                                    |
 
@@ -43,11 +43,13 @@ class Kdu : CliktCommand() {
   }
 }
 
+private const val SIZE_WIDTH = 9  // widest normal case: "999.99 MB"
 private fun printDirContents(dir: KduDirectory, filesPerLevel: Int, maxDepth: Int, level: Int = 1) {
   if (level > maxDepth) return
   val indent = "  ".repeat(level - 1)
   for (e in dir.getTop(filesPerLevel)) {
-    println("$indent${e.size.toHumanReadableString()}  ${e.path}")
+    val size = e.size.toHumanReadableString().padStart(SIZE_WIDTH)
+    println("$size  $indent${e.path}")
     if (e is KduDirectory) printDirContents(e, filesPerLevel, maxDepth, level + 1)
   }
 }
