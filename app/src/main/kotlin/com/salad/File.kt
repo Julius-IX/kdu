@@ -87,17 +87,27 @@ val Number.mb get() = FileSize(toDouble(), SizeUnit.MB)
 val Number.gb get() = FileSize(toDouble(), SizeUnit.GB)
 val Number.tb get() = FileSize(toDouble(), SizeUnit.TB)
 
-data class KduFile(val size: FileSize);
+data class KduFile(val path: Path, val size: FileSize);
 data class KduDirectory(
   val size: FileSize,
   val childDirectories: HashMap<Path, KduDirectory> = HashMap(),
-  val childFiles: HashMap<Path, KduFile> = HashMap()
-);
+  val childFiles: MutableList<KduFile> = mutableListOf()
+) {
+  fun getTop(count: Int): Array<KduFile> {
+    var count = count;
+    if (count >= childFiles.size) count = childFiles.size -1
+
+    return childFiles
+      .sortedByDescending { it.size }
+      .take(count)
+      .toTypedArray();
+  }
+}
 
 // TODO: rework this to multi-threaded model
 fun sumContents(directory: File): KduDirectory {
   var dirChildren = HashMap<Path, KduDirectory>();
-  var fileChildren = HashMap<Path, KduFile>();
+  var fileChildren = mutableListOf<KduFile>();
   var totalSize = 0.b;
   if (!directory.isDirectory()) return KduDirectory(totalSize);
 
@@ -111,7 +121,7 @@ fun sumContents(directory: File): KduDirectory {
       totalSize += dir.size
     } else {
       val size = FileSize(Path(file.path).fileSize().toDouble(), SizeUnit.B).toHumanReadable();
-      fileChildren[Path(file.path)] = KduFile(size);
+      fileChildren.add(KduFile(Path(file.path), size));
       totalSize += size;
     }
   }

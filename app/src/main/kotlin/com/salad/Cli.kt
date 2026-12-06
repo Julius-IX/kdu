@@ -32,7 +32,13 @@ class Kdu : CliktCommand() {
       kotlin.system.exitProcess(0)
     }
 
-    println(com.salad.sumContents(File(path.toString())).size.toHumanReadableString())
+    val dir = com.salad.sumContents(File(path.toString())) 
+    println("Size: ${dir.size.toHumanReadableString()}")
+    println("Top 10:")
+    val top10 = dir.getTop(10);
+    for ((path, size) in top10) {
+      println("Size: $size  Path: $path")
+    }
     // TODO("found directory: $path")
   }
 }
