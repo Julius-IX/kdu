@@ -115,29 +115,35 @@ data class KduDirectory(
       .take(count)
       .toTypedArray();
   }
-}
 
-// TODO: rework this to multi-threaded model
-fun sumContents(directory: File): KduDirectory {
-  var dirChildren = HashMap<Path, KduDirectory>();
-  var fileChildren = mutableListOf<KduFile>();
-  var totalSize = 0.b;
-  if (!directory.isDirectory()) return KduDirectory(totalSize);
+  // TODO: rework this to multi-threaded model
+  companion object {
+    fun sumContents(directory: File, minIncludeSize: FileSize): KduDirectory {
+      if (!directory.isDirectory) return KduDirectory(0.b)
 
-  val listFiles = directory.listFiles() ?: throw IOException("Could not list contents of ${directory.path}");
+      val entries = directory.listFiles()
+        ?: throw IOException("Could not list contents of ${directory.path}")
 
-  for (file in listFiles) {
-    if (file.isDirectory) {
-      // TODO: optimize this branch after multi-threading is implemented
-      val dir = sumContents(File(file.path));
-      dirChildren[Path(file.path)] = dir;
-      totalSize += dir.size
-    } else {
-      val size = FileSize(Path(file.path).fileSize().toDouble(), SizeUnit.B).toHumanReadable();
-      fileChildren.add(KduFile(Path(file.path), size));
-      totalSize += size;
+      val dirChildren = HashMap<Path, KduDirectory>()
+      val fileChildren = mutableListOf<KduFile>()
+      var totalSize = 0.b
+
+      for (entry in entries) {
+        val path = entry.toPath()
+
+        if (entry.isDirectory) {
+          // TODO: optimize this branch after multi-threading is implemented
+          val dir = sumContents(entry, minIncludeSize)
+          totalSize += dir.size
+          if (dir.size >= minIncludeSize) dirChildren[path] = dir
+        } else {
+          val size = FileSize(path.fileSize().toDouble(), SizeUnit.B).toHumanReadable()
+          totalSize += size
+          if (size >= minIncludeSize) fileChildren += KduFile(path, size)
+        }
+      }
+
+      return KduDirectory(totalSize, dirChildren, fileChildren)
     }
   }
-
-  return KduDirectory(totalSize, dirChildren, fileChildren)
 }

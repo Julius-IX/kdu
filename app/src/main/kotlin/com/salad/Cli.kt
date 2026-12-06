@@ -23,7 +23,7 @@ class Kdu : CliktCommand() {
   val path: Path by argument(help = "Path to stat").path(mustExist = true).default(Paths.get("").toAbsolutePath());
   val top: Int by option("-n", "--top", help = "Max entries shown per directory level").int().default(0);
   val depth: Int by option("-d", "--depth", help = "Directory level depth to show").int().default(0);
-  val minSize: Int by option("-m", "--min-size", help = "Minimum file size to be shown in MB").int().default(0)
+  val minSize: FileSize by option("-m", "--min-size", help = "Minimum file size to be shown in MB").convert("SIZE") {it.fileSize} .default(0.b)
   val json: Boolean by option("-j", "--json", help = "Print json instead of table").boolean().default(false)
 
   override fun run() {
@@ -32,7 +32,7 @@ class Kdu : CliktCommand() {
       kotlin.system.exitProcess(0)
     }
 
-    val dir = com.salad.sumContents(File(path.toString())) 
+    val dir = com.salad.KduDirectory.sumContents(File(path.toString()), minSize) 
     println("Size: ${dir.size.toHumanReadableString()}")
     println("Top 10:")
     val top10 = dir.getTop(10);
